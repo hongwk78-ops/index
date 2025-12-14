@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>링크 선택 열기 + 한줄 선택</title>
+
+<style>
+  body{
+    margin:0; padding:24px; background:#f2f4f8;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans KR",Roboto,Arial,sans-serif;
+    color:#111;
+  }
+  /* 카드 간 간격: 18px → 10px */
+  .container{
+    max-width:460px; margin:0 auto; display:flex; flex-direction:column; gap:10px;
+  }
+  .card{ background:#fff; border-radius:16px; padding:20px; box-shadow:0 8px 24px rgba(0,0,0,.08); }
+  .title{ font-size:17px; font-weight:700; margin-bottom:14px; }
+  .row{ display:flex; gap:12px; align-items:center; }
+
+  /* 드롭다운 */
+  .select-box{ flex:1; position:relative; }
+  .select-btn{
+    width:100%; padding:12px; border-radius:10px; border:1.5px solid #ddd;
+    background:#fff; font-size:15px; cursor:pointer;
+  }
+  .select-btn.active{ border-color:#4f8cff; color:#4f8cff; font-weight:600; }
+  .dropdown{
+    position:absolute; top:110%; left:0; width:100%; background:#fff; border-radius:10px;
+    box-shadow:0 8px 20px rgba(0,0,0,.12); padding:10px; display:none; z-index:10;
+  }
+  .dropdown.show{ display:block; }
+  select{ width:100%; padding:10px; border-radius:8px; border:1px solid #ccc; font-size:15px; }
+  .open-btn{
+    padding:12px 16px; background:#4f8cff; border:none; border-radius:10px; color:#fff;
+    font-size:15px; font-weight:700; cursor:pointer; white-space:nowrap;
+  }
+  .open-btn:hover{ background:#3c76e0; }
+  .hint{ font-size:12px; color:#666; margin-top:6px; }
+
+  /* [4번 카드] 한줄(일렬) */
+  #oneLineCard .title { font-size:14px; }
+  .one-line{ display:flex; align-items:center; gap:10px; flex-wrap:nowrap; }
+  .chip{
+    appearance:none; min-width:45px; text-align:center;
+    border:1.5px solid #ddd; background:#f8f9fb; border-radius:10px;
+    padding:7px 10px; font-size:14px; outline:none;
+  }
+  .chip:focus{ border-color:#4f8cff; box-shadow:0 0 0 3px rgba(79,140,255,.16); }
+  .label{ font-weight:900; font-size:16px; letter-spacing:.02em; }
+  .preview{ margin-top:10px; font-size:12px; color:#666; }
+  .sr-only{ position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- 1) 신규 상자 -->
+  <div class="card" data-key="box">
+    <div class="title">신규 상자</div>
+    <div class="row">
+      <div class="select-box">
+        <button class="select-btn">선택안함</button>
+        <div class="dropdown"><select></select></div>
+      </div>
+      <button class="open-btn">링크열기</button>
+    </div>
+  </div>
+
+  <!-- 2) 신규 QR -->
+  <div class="card" data-key="qr">
+    <div class="title">신규 QR</div>
+    <div class="row">
+      <div class="select-box">
+        <button class="select-btn">선택안함</button>
+        <div class="dropdown"><select></select></div>
+      </div>
+      <button class="open-btn">링크열기</button>
+    </div>
+  </div>
+
+  <!-- 3) 신규 축구 -->
+  <div class="card" data-key="soccer">
+    <div class="title">신규 축구</div>
+    <div class="row">
+      <div class="select-box">
+        <button class="select-btn">선택안함</button>
+        <div class="dropdown"><select></select></div>
+      </div>
+      <button class="open-btn">링크열기</button>
+    </div>
+  </div>
+
+  <!-- 4) 한줄 선택 (미니) — 선택값 대신 날짜 표시 -->
+  <div class="card" id="oneLineCard">
+    <div class="title">한줄 선택</div>
+    <div class="one-line" aria-label="한줄 선택">
+      <!-- 1번: 1·2 -->
+      <label class="sr-only" for="line1">1번 상자</label>
+      <select id="line1" class="chip" aria-label="1번 상자 (1 또는 2)">
+        <option value="1" selected>1</option>
+        <option value="2">2</option>
+      </select>
+      <span class="label" aria-hidden="true">차</span>
+      <!-- 2~4번: 0~9 -->
+      <label class="sr-only" for="line2">2번 상자</label>
+      <select id="line2" class="chip" aria-label="2번 상자 (0~9)"></select>
+      <label class="sr-only" for="line3">3번 상자</label>
+      <select id="line3" class="chip" aria-label="3번 상자 (0~9)"></select>
+      <label class="sr-only" for="line4">4번 상자</label>
+      <select id="line4" class="chip" aria-label="4번 상자 (0~9)"></select>
+    </div>
+    <!-- ▼ 여기 출력이 '선택값' 대신 날짜 2줄로 바뀜 -->
+    <div class="preview" id="linePreview" aria-live="polite">날짜 계산 중…</div>
+  </div>
+
+</div>
+
+<script>
+/* ===== 링크 데이터 ===== */
+const LINKS = {
+  box: {
+    1:"https://lite.tiktok.com/t/ZSHwC3SJNwnwk-6XMhQ/", 2:"https://lite.tiktok.com/t/ZSHwC3SEwMKMR-08SE8/",
+    3:"https://lite.tiktok.com/t/ZSHwC3SvM2D2r-Kb0QN/", 4:"https://lite.tiktok.com/t/ZSHwC3SVTb8Mu-TwzJx/",
+    5:"https://lite.tiktok.com/t/ZSHwC3Sj16HWd-5GWSN/", 6:"https://lite.tiktok.com/t/ZSHwC3hrhLSLR-no8zL/",
+    7:"https://lite.tiktok.com/t/ZSHwC3SxESV9X-EHLoo/", 8:"https://lite.tiktok.com/t/ZSHwC3Bnmo1gd-XufKk/",
+    9:"https://lite.tiktok.com/t/ZSHwC3BuraYUE-GtXAC/", 10:"https://lite.tiktok.com/t/ZSHwC3S7v9Txb-VKMQK/",
+    11:"https://lite.tiktok.com/t/ZSHwC3BtpHpLm-m1hXh/", 12:"https://lite.tiktok.com/t/ZSHwC3SMybj76-xa0RJ/",
+    13:"https://lite.tiktok.com/t/ZSHwC3Sp6ksLH-iuExv/", 14:"https://lite.tiktok.com/t/ZSHwC3SN54Tgb-CK8rN/",
+    15:"https://lite.tiktok.com/t/ZSHwC3kFTkEoB-ZHiZR/", 16:"https://lite.tiktok.com/t/ZSHwC3AYVXAHR-jsMjv/",
+    17:"https://lite.tiktok.com/t/ZSHwC3SpEp8rn-4JVjS/", 18:"https://lite.tiktok.com/t/ZSHwC3SkQePHj-61tvk/",
+    19:"https://lite.tiktok.com/t/ZSHwC3BqXpkkn-9fzqW/", 20:"https://lite.tiktok.com/t/ZSHwC3BYA6juR-soLCR/",
+    21:"https://lite.tiktok.com/t/ZSHwC3SAtUEPV-qdtkl/", 22:"https://lite.tiktok.com/t/ZSHwC3ktmdJQ6-DSQev/",
+    23:"https://lite.tiktok.com/t/ZSHwC3SyWy7fn-7G1sT/", 24:"https://lite.tiktok.com/t/ZSHwC3BvQ2fLM-TZPP6/",
+    25:"https://lite.tiktok.com/t/ZSHwC3SKHwmYu-2qCyq/", 26:"https://lite.tiktok.com/t/ZSHwC3BxudQpj-gBR8M/",
+    27:"https://lite.tiktok.com/t/ZSHwC3AF8Pcbn-mzjAN/", 28:"https://lite.tiktok.com/t/ZSHwC3Sfegxaw-VEOx2/",
+    29:"https://lite.tiktok.com/t/ZSHwC3SBtV9mj-66LmG/", 30:"https://lite.tiktok.com/t/ZSHwC3Sk8hn7c-Xjvhq/",
+    31:"https://lite.tiktok.com/t/ZSHwC3B4fKaMk-Bw87i/", 32:"https://lite.tiktok.com/t/ZSHwC3ko386mw-XPOWH/",
+    33:"https://lite.tiktok.com/t/ZSHwC3Fvu9Lgc-ycuNI/", 34:"https://lite.tiktok.com/t/ZSHwC3hpqkF6e-nKY9i/",
+    35:"https://lite.tiktok.com/t/ZSHwC3SdHHfTG-kyvNL/", 36:"https://lite.tiktok.com/t/ZSHwC36qjvVpx-k8yoq/",
+    37:"https://lite.tiktok.com/t/ZSHwC3RSSSfYL-6ugFN/", 38:"https://lite.tiktok.com/t/ZSHwC3kBMw31c-lCqtt/",
+    39:"https://lite.tiktok.com/t/ZSHwC3Stocba8-C3kSj/", 40:"https://lite.tiktok.com/t/ZSHwC3SukSYSd-KiXR0/",
+    41:"https://lite.tiktok.com/t/ZSHwC3SsCVx2N-SxsjO/", 42:"https://lite.tiktok.com/t/ZSHwC3SGwWbbQ-kYIHy/",
+    43:"https://lite.tiktok.com/t/ZSHwC3k38R8KW-KJEKn/", 44:"https://lite.tiktok.com/t/ZSHwC3Bg8e9kw-sKjm2/",
+    45:"https://lite.tiktok.com/t/ZSHwC3BB15wBU-qIBvF/", 46:"https://lite.tiktok.com/t/ZSHwC3BA3dxHF-DkcnA/",
+    47:"https://lite.tiktok.com/t/ZSHwC3k4USgG8-2MDHz/", 48:"https://lite.tiktok.com/t/ZSHwC3r7fQjGy-wjyzJ/",
+    49:"https://lite.tiktok.com/t/ZSHwC3rdbR7m7-QzxBO/", 50:"https://lite.tiktok.com/t/ZSHwC3SBMB2JQ-2XKFd/",
+    51:"https://lite.tiktok.com/t/ZSHwC3kSSgfSK-YkUwA/", 52:"https://lite.tiktok.com/t/ZSHwC3S5vrrPo-CrzHx/",
+    53:"https://lite.tiktok.com/t/ZSHwC3kX6TkDo-a9bnc/", 54:"https://lite.tiktok.com/t/ZSHwC3Bp7VSSt-vtzgU/",
+    55:"https://lite.tiktok.com/t/ZSHwC3kdWF2x3-lI2u4/", 56:"https://lite.tiktok.com/t/ZSHwC3BsTePtY-2MNEv/",
+    57:"https://lite.tiktok.com/t/ZSHwC3S2F4xEg-s0mJy/", 58:"https://lite.tiktok.com/t/ZSHwC3r2f1dLo-32PYm/",
+    59:"https://lite.tiktok.com/t/ZSHwC3Sd5yHwG-igluh/", 60:"https://lite.tiktok.com/t/ZSHwC3B4U3Jpx-gnBFd/",
+    61:"https://lite.tiktok.com/t/ZSHwC3BqTJqhd-tM9nZ/", 62:"https://lite.tiktok.com/t/ZSHwC3k73dqQC-ucsR3/",
+    63:"https://lite.tiktok.com/t/ZSHwC3Bn7FpT8-y3P4r/", 64:"https://lite.tiktok.com/t/ZSHwC3BnGp52k-sVXqO/",
+    65:"", /* 요청사항: key 유지 + 빈 문자열 */
+    66:"https://lite.tiktok.com/t/ZSHwC3SPVgM6o-ONVVq/", 67:"https://lite.tiktok.com/t/ZSHwC3SdxM281-Kt50W/",
+    68:"https://lite.tiktok.com/t/ZSHwC32KSkEDq-7hNsR/", 69:"https://lite.tiktok.com/t/ZSHwC3Bb616WQ-SUhXe/",
+    70:"https://lite.tiktok.com/t/ZSHwC3kuuDGJJ-2l4fr/", 71:"https://lite.tiktok.com/t/ZSHwC3YpVnmUf-1GuT5/",
+    72:"https://lite.tiktok.com/t/ZSHwC3BHmwL5E-77fVR/", 73:"https://lite.tiktok.com/t/ZSHwC3SBp4Bcx-f4mmQ/",
+    74:"https://lite.tiktok.com/t/ZSHwC32geBXxv-I6CLO/", 75:"https://lite.tiktok.com/t/ZSHwC3BQJaCXN-FKdMH/",
+    76:"https://lite.tiktok.com/t/ZSHwC3kQukJNu-dHoHe/", 77:"https://lite.tiktok.com/t/ZSHwC3hBXPVHh-fJMNX/",
+    78:"https://lite.tiktok.com/t/ZSHwC3jot9dad-emgJM/", 79:"https://lite.tiktok.com/t/ZSHwC3SQaag2g-W6Qhu/"
+  },
+  qr: {
+    1:"https://lite.tiktok.com/t/ZSHwCWQ7mLxeS-sEmJ3/", 2:"https://lite.tiktok.com/t/ZSHwCWXUaq11R-ZoWvU/",
+    3:"https://lite.tiktok.com/t/ZSHwCWXTT7LHH-CHbgf/", 4:"https://lite.tiktok.com/t/ZSHwCW4BnTrKR-OXWCS/",
+    5:"https://lite.tiktok.com/t/ZSHwCWXaytqPo-bufRz/", 6:"https://lite.tiktok.com/t/ZSHwCWXgSGPnw-iV5E7/",
+    7:"https://lite.tiktok.com/t/ZSHwCWCqqgsuw-AddeW/", 8:"https://lite.tiktok.com/t/ZSHwCWCvhvLbQ-sAH2g/",
+    9:"https://lite.tiktok.com/t/ZSHwCW4kUhEtv-rv4Ct/", 10:"https://lite.tiktok.com/t/ZSHwCWXE6L5N8-TKAPf/",
+    11:"https://lite.tiktok.com/t/ZSHwCW4BAAJXJ-91cPO/", 12:"https://lite.tiktok.com/t/ZSHwCWVygVbL3-ePE7E/",
+    13:"https://lite.tiktok.com/t/ZSHwCWXUBt9VU-xhYy8/", 14:"https://lite.tiktok.com/t/ZSHwCWVk3m96r-899pW/",
+    15:"https://lite.tiktok.com/t/ZSHwCWQH2WbFc-XSBGI/", 16:"https://lite.tiktok.com/t/ZSHwCW4RJDYEa-ezz62/",
+    17:"https://lite.tiktok.com/t/ZSHwCWVkXDXFy-AgP1R/", 18:"https://lite.tiktok.com/t/ZSHwCWXoWuedL-RRmnD/",
+    19:"https://lite.tiktok.com/t/ZSHwCW47hrQN4-UHphT/", 20:"https://lite.tiktok.com/t/ZSHwCW4y3Ksb8-TLP7S/",
+    21:"https://lite.tiktok.com/t/ZSHwCW4vJ13vh-3gGnk/", 22:"https://lite.tiktok.com/t/ZSHwCWQbxJVGu-Tp0Yy/",
+    23:"https://lite.tiktok.com/t/ZSHwCWVYWnuxY-W5Mwl/", 24:"https://lite.tiktok.com/t/ZSHwCW4B3wtxL-A5c7L/",
+    25:"https://lite.tiktok.com/t/ZSHwCW4qYeuhk-qAAK1/", 26:"https://lite.tiktok.com/t/ZSHwCW4RHBokH-GNGMo/",
+    27:"https://lite.tiktok.com/t/ZSHwCXV6htJE-F5tuk/", 28:"https://lite.tiktok.com/t/ZSHwCW4Cr13aA-XJtRn/",
+    29:"https://lite.tiktok.com/t/ZSHwCW4cp3DJU-PHqFA/", 30:"https://lite.tiktok.com/t/ZSHwCWXnDSmaH-TFm2w/",
+    31:"https://lite.tiktok.com/t/ZSHwCW4nrxU81-30dYN/", 32:"https://lite.tiktok.com/t/ZSHwCWQNbPh7L-8CSJR/",
+    33:"https://lite.tiktok.com/t/ZSHwCWCJXkCCR-VJTKV/", 34:"https://lite.tiktok.com/t/ZSHwCWXVdR68r-A5X5x/",
+    35:"https://lite.tiktok.com/t/ZSHwCW4vtTUw4-Gh4g5/", 36:"https://lite.tiktok.com/t/ZSHwCWQPp63Nc-Ynn5p/",
+    37:"https://lite.tiktok.com/t/ZSHwCW4j2rE4V-2df1n/", 38:"https://lite.tiktok.com/t/ZSHwCWXWHF2sx-lc29w/",
+    39:"https://lite.tiktok.com/t/ZSHwCW4KcdMwu-BK9vH/", 40:"https://lite.tiktok.com/t/ZSHwCW42muk7S-Sjhas/",
+    41:"https://lite.tiktok.com/t/ZSHwCW4YR8eAT-dg16W/", 42:"https://lite.tiktok.com/t/ZSHwCW4YgCJD5-vVsq5/",
+    43:"https://lite.tiktok.com/t/ZSHwCWCHs5yBE-C8v39/", 44:"https://lite.tiktok.com/t/ZSHwCWQoxXb8o-XUiRn/",
+    45:"https://lite.tiktok.com/t/ZSHwCWC78Qdte-ViUYt/", 46:"https://lite.tiktok.com/t/ZSHwCWXSbvXEy-QSWkb/",
+    47:"https://lite.tiktok.com/t/ZSHwCWC6c8JGN-KpqRr/", 48:"https://lite.tiktok.com/t/ZSHwCWCdVfQCk-6K7TL/",
+    49:"https://lite.tiktok.com/t/ZSHwCWQQmvE3e-H3RqE/", 50:"https://lite.tiktok.com/t/ZSHwCW46RDQ5R-bJ40c/",
+    51:"https://lite.tiktok.com/t/ZSHwCW4TCjbrm-60kgV/", 52:"https://lite.tiktok.com/t/ZSHwCW4fETUrK-d6ks7/",
+    53:"https://lite.tiktok.com/t/ZSHwCWXkPkW3P-IlOD4/", 54:"https://lite.tiktok.com/t/ZSHwCWVhNtM7S-yfRet/",
+    55:"https://lite.tiktok.com/t/ZSHwCWXgodCwy-gPE6U/", 56:"https://lite.tiktok.com/t/ZSHwCW4YJ9CJq-axGMa/",
+    57:"https://lite.tiktok.com/t/ZSHwCWXbRj7Ao-hPlAu/", 58:"https://lite.tiktok.com/t/ZSHwCWCC8D8cR-tPDiZ/",
+    59:"https://lite.tiktok.com/t/ZSHwCW4xPDcTD-jUUJv/", 60:"https://lite.tiktok.com/t/ZSHwCWCThLpfM-qDFlz/",
+    61:"https://lite.tiktok.com/t/ZSHwCW4SVcmCj-TmcEK/", 62:"https://lite.tiktok.com/t/ZSHwCWC2tQhRM-TbVMK/",
+    63:"https://lite.tiktok.com/t/ZSHwCW4gb8x7V-eZ76X/", 64:"https://lite.tiktok.com/t/ZSHwCWC6m4Wu1-Bk5Is/",
+    65:"https://lite.tiktok.com/t/ZSHwCW4Wrn211-EYr8J/", 66:"https://lite.tiktok.com/t/ZSHwCWXnHh8FM-Oo5ei/",
+    67:"https://lite.tiktok.com/t/ZSHwCW43F5YdA-f8JWS/", 68:"https://lite.tiktok.com/t/ZSHwCW4BaYJ5g-7faXV/",
+    69:"https://lite.tiktok.com/t/ZSHwCWQ8fG2R1-kEZrR/", 70:"https://lite.tiktok.com/t/ZSHwCWXX6S9LF-t7r7T/",
+    71:"https://lite.tiktok.com/t/ZSHwCWCCEJwb3-wJ2ny/", 72:"https://lite.tiktok.com/t/ZSHwCWCSGtTYd-xpdGb/",
+    73:"https://lite.tiktok.com/t/ZSHwCWC9ko6VB-JnUK4/", 74:"https://lite.tiktok.com/t/ZSHwCWXbgVq8A-eepLL/",
+    75:"https://lite.tiktok.com/t/ZSHwCWVD9J3PK-Ay94E/", 76:"https://lite.tiktok.com/t/ZSHwCWCpybTXH-EVNwR/",
+    77:"https://lite.tiktok.com/t/ZSHwCWQtgW93r-ozFpR/", 78:"https://lite.tiktok.com/t/ZSHwCWXk1nWAX-gVavn/",
+    79:"https://lite.tiktok.com/t/ZSHwCWXncvJgU-gRLmi/"
+  },
+  soccer: {
+    1:"https://lite.tiktok.com/t/ZSHwCtgRKsepu-uYreK/", 2:"https://lite.tiktok.com/t/ZSHwCtsmnyj4P-VenBs/",
+    3:"https://lite.tiktok.com/t/ZSHwCtsTCr1BA-ZXaw4/", 4:"https://lite.tiktok.com/t/ZSHwCtpSjAohw-6QBaR/",
+    5:"https://lite.tiktok.com/t/ZSHwCtGWj2Eah-5FS8j/", 6:"https://lite.tiktok.com/t/ZSHwCtpTo93kU-kKtTq/",
+    7:"https://lite.tiktok.com/t/ZSHwCtp7TdHqA-r8ewM/", 8:"https://lite.tiktok.com/t/ZSHwCtsqygWNw-IwnHF/",
+    9:"https://lite.tiktok.com/t/ZSHwCtsgdQbJ7-6qyvc/", 10:"https://lite.tiktok.com/t/ZSHwCtsuTQp4p-fpQ65/",
+    11:"https://lite.tiktok.com/t/ZSHwCtGNm7KPn-zNxvY/", 12:"https://lite.tiktok.com/t/ZSHwCtsceoGet-MbLoQ/",
+    13:"https://lite.tiktok.com/t/ZSHwCtpfbc9YF-Tond1/", 14:"https://lite.tiktok.com/t/ZSHwCtswT3GEc-F4xkB/",
+    15:"https://lite.tiktok.com/t/ZSHwCtgqRA31K-YQauJ/", 16:"https://lite.tiktok.com/t/ZSHwCtsupESFT-h8kug/",
+    17:"https://lite.tiktok.com/t/ZSHwCtGUtjeet-QpNRN/", 18:"https://lite.tiktok.com/t/ZSHwCtswryP21-e9ePC/",
+    19:"https://lite.tiktok.com/t/ZSHwCtGF2UJ1F-yAQ34/", 20:"https://lite.tiktok.com/t/ZSHwCtsJY4b8H-8XehZ/",
+    21:"https://lite.tiktok.com/t/ZSHwCtpQsjSU3-QNNtr/", 22:"https://lite.tiktok.com/t/ZSHwCtsPJKA64-TURkB/",
+    23:"https://lite.tiktok.com/t/ZSHwCtsWWU8Gq-WC5wR/", 24:"https://lite.tiktok.com/t/ZSHwCts7gNn4D-7UoM3/",
+    25:"https://lite.tiktok.com/t/ZSHwCtGQWHjmr-rGw4k/", 26:"https://lite.tiktok.com/t/ZSHwCtsHmqfwo-0wBhN/",
+    27:"https://lite.tiktok.com/t/ZSHwCtG25EHGY-bD8Y3/", 28:"https://lite.tiktok.com/t/ZSHwCtpAp34HS-vFuvs/",
+    29:"https://lite.tiktok.com/t/ZSHwCtGjnrGhP-10CRJ/", 30:"https://lite.tiktok.com/t/ZSHwCtsCUmvEk-qS1GR/",
+    31:"https://lite.tiktok.com/t/ZSHwCtG9VQ64v-T3Rpj/", 32:"https://lite.tiktok.com/t/ZSHwCtsLS74Uj-SwrQp/",
+    33:"https://lite.tiktok.com/t/ZSHwCtsuFUdAc-GOomi/", 34:"https://lite.tiktok.com/t/ZSHwCtGRd9Mq8-Ows70/",
+    35:"https://lite.tiktok.com/t/ZSHwCtsrXK35t-dHnDw/", 36:"https://lite.tiktok.com/t/ZSHwCtsYsfJDY-PXzKM/",
+    37:"https://lite.tiktok.com/t/ZSHwCtsbRJTCM-adIxL/", 38:"https://lite.tiktok.com/t/ZSHwCtsFPThR9-imaOY/",
+    39:"https://lite.tiktok.com/t/ZSHwCtGAGmWES-WNdKW/", 40:"https://lite.tiktok.com/t/ZSHwCttRks2VV-N3B8p/",
+    41:"https://lite.tiktok.com/t/ZSHwCtp7nDG7X-UTtN2/", 42:"https://lite.tiktok.com/t/ZSHwCtGo1XpNq-AVzAC/",
+    43:"https://lite.tiktok.com/t/ZSHwCtboKpRgA-etST9/", 44:"https://lite.tiktok.com/t/ZSHwCtsDfUgmM-qnmuv/",
+    45:"https://lite.tiktok.com/t/ZSHwCtpXT7N8V-0x9Fq/", 46:"https://lite.tiktok.com/t/ZSHwCtp34vCX7-CU1WC/",
+    47:"https://lite.tiktok.com/t/ZSHwCtshHcfJm-uer3J/", 48:"https://lite.tiktok.com/t/ZSHwCtgtnaNYK-jcQio/",
+    49:"https://lite.tiktok.com/t/ZSHwCtg3fyXgL-sRY6C/", 50:"https://lite.tiktok.com/t/ZSHwCtGU4y5Gf-XWUoD/",
+    51:"https://lite.tiktok.com/t/ZSHwCtgHbnCaU-Zbls5/", 52:"https://lite.tiktok.com/t/ZSHwCtGqyyR1v-udjzu/",
+    53:"https://lite.tiktok.com/t/ZSHwCtpE3ro61-rSjTO/", 54:"https://lite.tiktok.com/t/ZSHwCtsCq81xd-SKUM0/",
+    55:"https://lite.tiktok.com/t/ZSHwCtGRcDkwY-CTTSP/", 56:"https://lite.tiktok.com/t/ZSHwCtGrCgpjH-EYFsx/",
+    57:"https://lite.tiktok.com/t/ZSHwCtG8kh1wE-z7S69/", 58:"https://lite.tiktok.com/t/ZSHwCtgC4eU7G-WJwXu/",
+    59:"https://lite.tiktok.com/t/ZSHwCtsxSk13s-LnlZc/", 60:"https://lite.tiktok.com/t/ZSHwCtGPM4xQH-g7YAx/",
+    61:"https://lite.tiktok.com/t/ZSHwCtsySVSVq-zGWhN/", 62:"https://lite.tiktok.com/t/ZSHwCtpXbWwEg-P1qxT/",
+    63:"https://lite.tiktok.com/t/ZSHwCts3k63jo-0Jvgk/", 64:"https://lite.tiktok.com/t/ZSHwCtgH8XMWm-a0yfc/",
+    65:"https://lite.tiktok.com/t/ZSHwCts3yJYDL-DOorQ/", 66:"https://lite.tiktok.com/t/ZSHwCtsnAMwo1-7y9pU/",
+    67:"https://lite.tiktok.com/t/ZSHwCtsND654k-wTqG6/", 68:"https://lite.tiktok.com/t/ZSHwCtpEQCsc5-bfRzR/",
+    69:"https://lite.tiktok.com/t/ZSHwCtsAFTeXK-hhQZZ/", 70:"https://lite.tiktok.com/t/ZSHwCts5w5jTW-2Y2Ft/",
+    71:"https://lite.tiktok.com/t/ZSHwCtVPM8GUA-Z6Kco/", 72:"https://lite.tiktok.com/t/ZSHwCtsufCm4s-DUhv5/",
+    73:"https://lite.tiktok.com/t/ZSHwCtsDjjk14-kb6u2/", 74:"https://lite.tiktok.com/t/ZSHwCtpmQJYUp-IWJLX/",
+    75:"https://lite.tiktok.com/t/ZSHwCtGKUH9La-Yh7F0/", 76:"https://lite.tiktok.com/t/ZSHwCtGFWpSAT-3LYWJ/",
+    77:"https://lite.tiktok.com/t/ZSHwCtq2Mgq5g-mNvdj/", 78:"https://lite.tiktok.com/t/ZSHwCtpccudJ9-12bCM/",
+    79:"https://lite.tiktok.com/t/ZSHwCtGbC1Map-oymlm/"
+  }
+};
+
+/* ===== 기존 카드: 옵션 채우기 ===== */
+function fillSelect(selectEl){
+  selectEl.innerHTML = '<option value=\"\">선택안함</option>';
+  for(let i=1;i<=79;i++){
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = `${i} 번`;
+    selectEl.appendChild(opt);
+  }
+}
+
+document.querySelectorAll('.card[data-key]').forEach(card=>{
+  const key = card.dataset.key; // box | qr | soccer
+  const btn = card.querySelector('.select-btn');
+  const drop = card.querySelector('.dropdown');
+  const sel  = card.querySelector('select');
+  const open = card.querySelector('.open-btn');
+
+  fillSelect(sel);
+
+  btn.onclick = ()=> drop.classList.toggle('show');
+  sel.onchange = ()=>{
+    btn.textContent = sel.value ? `${sel.value}번 선택` : '선택안함';
+    btn.classList.toggle('active', !!sel.value);
+    drop.classList.remove('show');
+  };
+  document.addEventListener('click', e=>{
+    if(!card.contains(e.target)) drop.classList.remove('show');
+  });
+
+  open.onclick = ()=>{
+    if(!sel.value){ alert('번호를 먼저 선택해주세요.'); return; }
+    const url = LINKS[key]?.[sel.value];
+    if(!url){ alert('해당 번호는 링크가 없습니다.'); return; } // 65번 등 처리
+    window.open(url, '_blank');
+  };
+});
+
+/* ===== 4번째 카드: 한줄(일렬) — 날짜 자동 표시 ===== */
+function fillZeroToNine(el, def=0){
+  el.innerHTML = '';
+  for(let i=0;i<=9;i++){
+    const o=document.createElement('option');
+    o.value=i; o.textContent=i; if(i===def) o.selected=true;
+    el.appendChild(o);
+  }
+}
+const line1=document.getElementById('line1');
+const line2=document.getElementById('line2');
+const line3=document.getElementById('line3');
+const line4=document.getElementById('line4');
+const linePreview=document.getElementById('linePreview');
+
+fillZeroToNine(line2,0); fillZeroToNine(line3,0); fillZeroToNine(line4,0);
+
+/* 날짜 포맷 */
+function formatDate(date){
+  const y = date.getFullYear();
+  const m = String(date.getMonth()+1).padStart(2,'0');
+  const d = String(date.getDate()).padStart(2,'0');
+  return `${y}-${m}-${d}`;
+}
+
+/* 미리보기: 선택값 대신 날짜 2줄 */
+function updateDatePreview(){
+  const now = new Date();
+  const after14 = new Date();
+  after14.setDate(now.getDate() + 14);
+
+  linePreview.innerHTML =
+    `현재 날짜: <strong>${formatDate(now)}</strong><br>` +
+    `14일 후: <strong>${formatDate(after14)}</strong>`;
+}
+
+/* 선택 변경 시에도 날짜 유지 */
+[line1,line2,line3,line4].forEach(el=>el.addEventListener('change', updateDatePreview));
+updateDatePreview();
+</script>
+</body>
+</html>
